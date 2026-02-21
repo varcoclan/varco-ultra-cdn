@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title id="docTitle">varco ultra</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --fixed-header-color: #FFFFFF;
+            --accent-color: #3a72ff;
+            --text-color: #e0e0e0;
+            --text-muted-color: #888;
+            --border-color: #333;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-transform: lowercase;
+        }
+
+        #app-container {
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column; align-items: center;
+            padding: 2rem 0; gap: 1.5rem;
+            transition: opacity 0.4s;
+        }
+
+        body.iframe-active #app-container { opacity: 0; visibility: hidden; pointer-events: none; }
+
+        .header { text-align: center; width: 100%; max-width: 900px; padding: 0 1rem; }
+        .header h1 { font-size: 2.5rem; font-weight: 600; margin-bottom: 1rem; color: var(--fixed-header-color); text-transform: none; }
+
+        #customUrl {
+            width: 100%; height: 50px; padding: 0 20px; font-size: 1rem;
+            border: 1px solid var(--border-color); border-radius: 50px;
+            background: var(--surface-color); color: var(--text-color); outline: none;
+            font-family: 'Inter';
+        }
+        #customUrl:focus { border-color: var(--accent-color); }
+
+        #menu-wrapper { width: 100%; max-width: 900px; flex: 1; overflow-y: auto; padding: 1rem; }
+        
+        .grid { 
+            display: grid; gap: 1rem; 
+            grid-template-columns: repeat(2, 1fr); 
+        }
+        @media (min-width: 640px) { .grid { grid-template-columns: repeat(3, 1fr); } }
+        @media (min-width: 900px) { .grid { grid-template-columns: repeat(5, 1fr); } }
+
+        .card-btn {
+            height: 50px; padding: 0 15px; background: var(--surface-color);
+            border: 1px solid var(--border-color); border-radius: 50px;
+            cursor: pointer; color: var(--text-color); font-size: 0.85rem;
+            display: flex; align-items: center; gap: 10px; transition: 0.2s;
+            white-space: nowrap; overflow: hidden;
+        }
+        .card-btn:hover { border-color: var(--accent-color); box-shadow: 0 0 10px var(--accent-color); }
+        .btn-icon { width: 18px; height: 18px; border-radius: 4px; object-fit: contain; background: rgba(255,255,255,0.05); flex-shrink: 0; }
+
+        /* Multi-Iframe System */
+        #iframe-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            opacity: 0; visibility: hidden; z-index: 100;
+        }
+        body.iframe-active #iframe-container { opacity: 1; visibility: visible; }
+        .app-iframe { width: 100%; height: 100%; border: none; background: #fff; display: none; }
+        .app-iframe.active { display: block; }
+
+        /* Multitask Nav Bar */
+        #nav-trigger { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 500px; height: 30px; z-index: 111; }
+        #top-nav {
+            position: absolute; top: -70px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 10px; background: var(--surface-color); padding: 10px;
+            border-radius: 0 0 20px 20px; border: 1px solid var(--border-color); border-top: none;
+            transition: top 0.3s cubic-bezier(0.4, 0, 0.2, 1); z-index: 112;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        #nav-trigger:hover + #top-nav, #top-nav:hover { top: 0; }
+
+        .nav-btn {
+            padding: 8px 25px; border-radius: 12px; border: 1px solid var(--border-color);
+            background: var(--bg-color); color: var(--text-color);
+            cursor: pointer; font-family: 'Inter'; font-weight: 500; font-size: 0.9rem; transition: 0.2s;
+        }
+        .nav-btn.active { background: var(--accent-color); color: #000; border-color: var(--accent-color); }
+        .nav-btn.exit { color: #ff4d4d; margin-right: 10px; }
+        .nav-btn.exit:hover { background: #ff4d4d; color: #fff; }
+
+        /* Modal / Settings */
+        .app-modal {
+            position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(8px);
+            display: none; align-items: center; justify-content: center; z-index: 200;
+        }
+        .modal-content {
+            background: var(--surface-color); padding: 2rem; border-radius: 24px;
+            width: 95%; max-width: 600px; border: 1px solid var(--border-color);
+            max-height: 90vh; overflow-y: auto; display: flex; flex-direction: column;
+        }
+        .settings-tabs { display: flex; gap: 5px; background: var(--bg-color); padding: 5px; border-radius: 50px; margin-bottom: 20px; }
+        .tab-btn { flex: 1; padding: 10px; border: none; background: transparent; color: var(--text-muted-color); cursor: pointer; border-radius: 50px; font-family: 'Inter'; }
+        .tab-btn.active { background: var(--accent-color); color: #000; }
+        .tab-content { display: none; text-align: left; }
+        .tab-content.active { display: block; }
+        
+        label { display: block; margin: 15px 0 5px; font-size: 0.85rem; color: var(--text-muted-color); }
+        input[type="text"], input[type="color"] {
+            width: 100%; height: 45px; padding: 0 15px; border-radius: 12px;
+            border: 1px solid var(--border-color); background: var(--bg-color); color: var(--text-color); outline: none;
+        }
+        .slot-config-group { border: 1px solid var(--border-color); padding: 15px; border-radius: 15px; margin-bottom: 15px; }
+        .shortcut-row { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--border-color); }
+
+        /* Tutorial Overlay */
+        #tutorial-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color); color: var(--text-color);
+            display: none; flex-direction: column; align-items: center; justify-content: center;
+            z-index: 300; text-align: center; padding: 2rem;
+        }
+        .tutorial-card {
+            max-width: 500px; background: var(--surface-color); padding: 3rem;
+            border-radius: 30px; border: 1px solid var(--border-color);
+        }
+        .tutorial-card h2 { margin-bottom: 1rem; color: var(--accent-color); text-transform: none; }
+        .tutorial-card p { color: var(--text-muted-color); margin-bottom: 2rem; line-height: 1.5; }
+        .tut-btn {
+            background: var(--accent-color); color: #000; border: none;
+            padding: 12px 30px; border-radius: 50px; font-weight: 600; cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div id="app-container">
+    <div class="header">
+        <h1 id="mainTitle">varco ultra</h1>
+        <input id="customUrl" type="text" placeholder="enter url or search and press enter" />
+    </div>
+    <div id="menu-wrapper"></div>
+</div>
+
+<!-- Tutorial Overlay -->
+<div id="tutorial-overlay">
+    <div class="tutorial-card">
+        <h2>how slots work</h2>
+        <p>slots are dedicated background windows. you can keep a proxy, a music player, or an ai open in a slot while you play games in the 'main' tab. switch between them instantly using the top navigation bar!</p>
+        <button class="tut-btn" onclick="goToSlotSettings()">configure your slots</button>
+        <button onclick="document.getElementById('tutorial-overlay').style.display='none'" style="background:transparent; border:none; color:var(--text-muted-color); display:block; margin: 15px auto; cursor:pointer">maybe later</button>
+    </div>
+</div>
+
+<div id="iframe-container">
+    <div id="nav-trigger"></div>
+    <div id="top-nav">
+        <button class="nav-btn exit" onclick="closeIframes()">exit</button>
+        <button id="btn-main" class="nav-btn active" onclick="switchSlot('main')">main</button>
+        <button id="btn-slot1" class="nav-btn" onclick="switchSlot('slot1')">slot 1</button>
+        <button id="btn-slot2" class="nav-btn" onclick="switchSlot('slot2')">slot 2</button>
+    </div>
+    <iframe id="iframe-main" class="app-iframe active" src="about:blank"></iframe>
+    <iframe id="iframe-slot1" class="app-iframe" src="about:blank"></iframe>
+    <iframe id="iframe-slot2" class="app-iframe" src="about:blank"></iframe>
+</div>
+
+<div id="settingsModal" class="app-modal">
+    <div class="modal-content">
+        <div class="settings-tabs">
+            <button id="tab-btn-theme" class="tab-btn active" onclick="openTab(event, 'tab-theme')">theme</button>
+            <button id="tab-btn-slots" class="tab-btn" onclick="openTab(event, 'tab-slots')">slots</button>
+            <button id="tab-btn-links" class="tab-btn" onclick="openTab(event, 'tab-links')">links</button>
+        </div>
+
+        <div id="tab-theme" class="tab-content active">
+            <label>accent color</label>
+            <input type="color" id="colorInput">
+            <label>tab name</label>
+            <input type="text" id="titleInput">
+            <label>tab icon</label>
+            <button onclick="document.getElementById('iconInput').click()" style="width:100%; height:45px; border-radius:12px; border:1px solid var(--border-color); background:var(--bg-color); color:var(--text-color); cursor:pointer">choose image</button>
+            <input type="file" id="iconInput" style="display:none">
+        </div>
+
+        <div id="tab-slots" class="tab-content">
+            <div class="slot-config-group">
+                <h4 style="color:var(--accent-color)">slot 1</h4>
+                <input type="text" id="s1-name" placeholder="button name">
+                <input type="text" id="s1-url" placeholder="url (example.com)" style="margin-top:5px">
+                <label>button color</label>
+                <input type="color" id="s1-color">
+            </div>
+            <div class="slot-config-group">
+                <h4 style="color:var(--accent-color)">slot 2</h4>
+                <input type="text" id="s2-name" placeholder="button name">
+                <input type="text" id="s2-url" placeholder="url (example.com)" style="margin-top:5px">
+                <label>button color</label>
+                <input type="color" id="s2-color">
+            </div>
+            <button onclick="saveSlotSettings()" style="width:100%; height:45px; border-radius:50px; background:var(--accent-color); border:none; font-weight:600; cursor:pointer">apply slot settings</button>
+        </div>
+
+        <div id="tab-links" class="tab-content">
+            <form id="shortcutForm">
+                <input type="text" id="shortcutName" placeholder="name" required style="margin-bottom:5px">
+                <input type="text" id="shortcutUrl" placeholder="url" required>
+                <button type="submit" style="width:100%; height:45px; border-radius:50px; background:var(--accent-color); border:none; margin-top:10px; cursor:pointer">add custom link</button>
+            </form>
+            <div id="currentShortcuts" style="margin-top:20px; max-height: 200px; overflow-y: auto;"></div>
+        </div>
+
+        <button onclick="document.getElementById('settingsModal').style.display='none'" style="width:100%; height:45px; border-radius:50px; background:transparent; border:1px solid var(--border-color); color:var(--text-color); margin-top:20px; cursor:pointer">close</button>
+    </div>
+</div>
+
+<script>
+    // --- Data ---
+    const sitesByCategory = {
+      "games": [
+        { name: "1games", url: "https://1games.io" },
+        { name: "kbhgames", url: "https://kbhgames.com" },
+        { name: "easyfun", url: "https://easyfun.gg" },
+        { name: "bloxd", url: "https://bloxd.io" },
+        { name: "minecraft", url: "https://eaglercraft.com" },
+        { name: "ampler", url: "https://irv77.github.io/AmplerLauncher/" }
+      ],
+      "proxies": [
+        { name: "incog proxy", url: "https://incog.works/" },
+        { name: "anuraos", url: "https://anura.pro/" },
+        { name: "prism proxy", url: "https://vapor.my" },
+        { name: "rammerhead", url: "https://rh1.ext.rocks" },
+        { name: "netspate", url: "https://netspate.web.app" }
+      ],
+      "ai": [{ name: "varco ai", url: "https://varco-ai.pages.dev" }]
+    };
+
+    let userShortcuts = JSON.parse(localStorage.getItem('userShortcuts')) || [];
+    let slotSettings = JSON.parse(localStorage.getItem('slotSettings')) || {
+        slot1: { name: 'slot 1', url: '', color: '#3a72ff' },
+        slot2: { name: 'slot 2', url: '', color: '#3a72ff' }
+    };
+
+    // --- Core UI ---
+    function getFavicon(url) {
+        try {
+            if (!url) return '';
+            const host = new URL(url.startsWith('http') ? url : 'https://' + url).hostname;
+            return `https://www.google.com/s2/favicons?domain=${host}&sz=32`;
+        } catch(e) { return ''; }
+    }
+
+    function renderMenu() {
+        const wrapper = document.getElementById('menu-wrapper');
+        if (!wrapper) return;
+        
+        let html = `<div class="grid">
+            <div class='card-btn' onclick='openSettings()'>
+                <span style="font-size:1.1rem">⚙</span> settings
+            </div>`;
+        
+        html += `
+            <div class='card-btn' onclick='openDedicatedSlot("slot1")' style="border-color: ${slotSettings.slot1.color};">
+                <span style="font-size:1.1rem">⚡</span> ${slotSettings.slot1.name.toLowerCase()}
+            </div>
+            <div class='card-btn' onclick='openDedicatedSlot("slot2")' style="border-color: ${slotSettings.slot2.color};">
+                <span style="font-size:1.1rem">⚡</span> ${slotSettings.slot2.name.toLowerCase()}
+            </div>
+        `;
+        
+        for (const cat in sitesByCategory) {
+            sitesByCategory[cat].forEach(s => {
+                html += `<div class='card-btn' onclick='loadURL("${s.url}")'>
+                    <img src="${getFavicon(s.url)}" class="btn-icon" onerror="this.style.display='none'">
+                    ${s.name.toLowerCase()}
+                </div>`;
+            });
+        }
+        
+        userShortcuts.forEach(s => {
+            html += `<div class='card-btn' onclick='loadURL("${s.url}")'>
+                <img src="${getFavicon(s.url)}" class="btn-icon" onerror="this.style.display='none'">
+                ${s.name.toLowerCase()}
+            </div>`;
+        });
+        
+        wrapper.innerHTML = html + `</div>`;
+    }
+
+    function openSettings() {
+        document.getElementById("settingsModal").style.display = "flex";
+        renderShortcutManager();
+    }
+
+    function goToSlotSettings() {
+        document.getElementById('tutorial-overlay').style.display = 'none';
+        openSettings();
+        // Manually trigger tab switch to 'slots'
+        openTab({ currentTarget: document.getElementById('tab-btn-slots') }, 'tab-slots');
+    }
+
+    function loadURL(url, target = 'main') {
+        if (!url) return;
+        const finalUrl = url.startsWith('http') ? url : "https://" + url;
+        document.getElementById(`iframe-${target}`).src = finalUrl;
+        if (target === 'main') {
+            document.body.classList.add('iframe-active');
+            switchSlot('main');
+        }
+    }
+
+    function openDedicatedSlot(slotId) {
+        if (!slotSettings[slotId].url) {
+            document.getElementById('tutorial-overlay').style.display = 'flex';
+            return;
+        }
+        document.body.classList.add('iframe-active');
+        switchSlot(slotId);
+    }
+
+    function switchSlot(slotId) {
+        document.querySelectorAll('.app-iframe').forEach(f => f.classList.remove('active'));
+        document.getElementById(`iframe-${slotId}`).classList.add('active');
+        
+        document.querySelectorAll('.nav-btn').forEach(b => {
+            b.classList.remove('active');
+            b.style.backgroundColor = ''; 
+        });
+
+        const btn = document.getElementById(`btn-${slotId}`);
+        btn.classList.add('active');
+        if (slotId === 'main') btn.style.backgroundColor = 'var(--accent-color)';
+        else btn.style.backgroundColor = slotSettings[slotId].color;
+    }
+
+    function closeIframes() {
+        document.body.classList.remove('iframe-active');
+        document.getElementById('iframe-main').src = 'about:blank';
+    }
+
+    function saveSlotSettings() {
+        slotSettings.slot1 = {
+            name: document.getElementById('s1-name').value || 'slot 1',
+            url: document.getElementById('s1-url').value,
+            color: document.getElementById('s1-color').value
+        };
+        slotSettings.slot2 = {
+            name: document.getElementById('s2-name').value || 'slot 2',
+            url: document.getElementById('s2-url').value,
+            color: document.getElementById('s2-color').value
+        };
+        localStorage.setItem('slotSettings', JSON.stringify(slotSettings));
+        
+        document.getElementById('btn-slot1').textContent = slotSettings.slot1.name;
+        document.getElementById('btn-slot2').textContent = slotSettings.slot2.name;
+        if (slotSettings.slot1.url) loadURL(slotSettings.slot1.url, 'slot1');
+        if (slotSettings.slot2.url) loadURL(slotSettings.slot2.url, 'slot2');
+        renderMenu();
+    }
+
+    function renderShortcutManager() {
+        const container = document.getElementById('currentShortcuts');
+        let html = '';
+        userShortcuts.forEach((s, i) => {
+            html += `<div class="shortcut-row">
+                <span style="flex:1">${s.name}</span>
+                <button onclick="deleteShortcut(${i})" style="background:#ff4d4d; border:none; color:white; border-radius:5px; padding:5px 10px; cursor:pointer">del</button>
+            </div>`;
+        });
+        container.innerHTML = html || '<p style="text-align:center; color:var(--text-muted-color)">no custom links</p>';
+    }
+
+    window.deleteShortcut = (i) => {
+        userShortcuts.splice(i, 1);
+        localStorage.setItem('userShortcuts', JSON.stringify(userShortcuts));
+        renderShortcutManager();
+        renderMenu();
+    };
+
+    function openTab(evt, tabId) {
+        document.querySelectorAll(".tab-content").forEach(c => c.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+        document.getElementById(tabId).classList.add("active");
+        evt.currentTarget.classList.add("active");
+    }
+
+    window.onload = () => {
+        const savedColor = localStorage.getItem('accentColor') || '#3a72ff';
+        const savedTitle = localStorage.getItem('tabTitle') || 'varco ultra';
+        document.documentElement.style.setProperty('--accent-color', savedColor);
+        document.title = savedTitle;
+        document.getElementById('mainTitle').textContent = savedTitle;
+        document.getElementById('colorInput').value = savedColor;
+        document.getElementById('titleInput').value = savedTitle;
+
+        document.getElementById('s1-name').value = slotSettings.slot1.name;
+        document.getElementById('s1-url').value = slotSettings.slot1.url;
+        document.getElementById('s1-color').value = slotSettings.slot1.color;
+        document.getElementById('s2-name').value = slotSettings.slot2.name;
+        document.getElementById('s2-url').value = slotSettings.slot2.url;
+        document.getElementById('s2-color').value = slotSettings.slot2.color;
+        
+        document.getElementById('btn-slot1').textContent = slotSettings.slot1.name;
+        document.getElementById('btn-slot2').textContent = slotSettings.slot2.name;
+
+        if (slotSettings.slot1.url) loadURL(slotSettings.slot1.url, 'slot1');
+        if (slotSettings.slot2.url) loadURL(slotSettings.slot2.url, 'slot2');
+
+        renderMenu();
+    };
+
+    document.getElementById('customUrl').onkeydown = (e) => {
+        if (e.key === 'Enter') {
+            const val = e.target.value.trim();
+            if (!val) return;
+            if (val.includes('.')) loadURL(val);
+            else loadURL(`https://4get.hackliberty.org/web?s=${encodeURIComponent(val)}`);
+            e.target.value = '';
+        }
+    };
+
+    document.getElementById('shortcutForm').onsubmit = (e) => {
+        e.preventDefault();
+        userShortcuts.push({
+            name: document.getElementById('shortcutName').value,
+            url: document.getElementById('shortcutUrl').value
+        });
+        localStorage.setItem('userShortcuts', JSON.stringify(userShortcuts));
+        renderMenu();
+        renderShortcutManager();
+        e.target.reset();
+    };
+
+    document.getElementById('colorInput').oninput = (e) => {
+        localStorage.setItem('accentColor', e.target.value);
+        document.documentElement.style.setProperty('--accent-color', e.target.value);
+    };
+
+    document.getElementById('titleInput').oninput = (e) => {
+        localStorage.setItem('tabTitle', e.target.value);
+        document.title = e.target.value;
+        document.getElementById('mainTitle').textContent = e.target.value;
+    };
+</script>
+</body>
+</html>
